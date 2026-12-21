@@ -43,6 +43,7 @@ class AllocationEngine:
         - Eligible vs excluded faculty
         - Potential schedule bottlenecks
         """
+        include_squad = bool(include_squad and EligibilityEngine.has_configured_squad_faculty())
         cie = CIE.query.get(cie_id)
         if not cie:
             return {'error': 'CIE not found'}
@@ -125,6 +126,7 @@ class AllocationEngine:
         - Never allocate 1-credit subjects unless include_one_credit is True.
         - Never allocate squad duty unless include_squad is True.
         """
+        include_squad = bool(include_squad and EligibilityEngine.has_configured_squad_faculty())
         cie = CIE.query.get(cie_id)
         if not cie:
             raise ValueError(f"CIE with ID {cie_id} not found.")
@@ -184,6 +186,8 @@ class AllocationEngine:
         )
         if target_sem_ids:
             duty_query = duty_query.filter(ExamSession.semester_id.in_(target_sem_ids))
+        if not include_squad:
+            duty_query = duty_query.filter(Duty.duty_type != 'Squad Duty')
 
         existing_duties = duty_query.all()
         existing_duty_ids = [d.id for d in existing_duties]

@@ -1,3 +1,4 @@
+import json
 from .buffer_rules import BufferRuleEvaluator
 from .timetable_conflicts import TimetableConflictEngine
 from .timetable_conflicts import normalize_academic_year
@@ -98,6 +99,7 @@ class EligibilityEngine:
         used = sum(
             1 for duty in faculty.duties
             if duty.id != exclude_duty_id
+            and duty.duty_type != 'Squad Duty'
             and duty.status in ('ASSIGNED', 'COMPLETED')
             and duty.exam_session
             and not (
@@ -108,7 +110,7 @@ class EligibilityEngine:
             and cls._same_quota_period(duty.exam_session, exam_session, period)
         )
         for duty_data in run_duties or []:
-            if duty_data.get('faculty_id') != faculty.id:
+            if duty_data.get('faculty_id') != faculty.id or duty_data.get('duty_type') == 'Squad Duty':
                 continue
             if period == 'cie' and duty_data.get('cie_id') == exam_session.cie_id:
                 used += 1
@@ -186,6 +188,66 @@ class EligibilityEngine:
 
         return sorted(set(conflicts))
 
+    @staticmethod
+    def has_configured_squad_faculty():
+        faculty_setting = SystemSettings.query.filter_by(key='squad_faculty_ids').first()
+        quota_setting = SystemSettings.query.filter_by(key='squad_duty_quotas').first()
+        try:
+            faculty_ids = {int(faculty_id) for faculty_id in json.loads(faculty_setting.value)} if faculty_setting and faculty_setting.value else set()
+            quotas = json.loads(quota_setting.value) if quota_setting and quota_setting.value else {}
+            if not isinstance(quotas, dict):
+                return False
+            return any(
+                int(quotas.get(str(faculty_id), quotas.get(faculty_id, 0)) or 0) > 0
+                for faculty_id in faculty_ids
+            )
+        except (TypeError, ValueError):
+            return False
+
+    @staticmethod
+    def get_squad_duty_quota(faculty_id):
+        setting = SystemSettings.query.filter_by(key='squad_duty_quotas').first()
+        if setting and setting.value:
+            try:
+                quotas = __import__('json').loads(setting.value)
+                if str(faculty_id) in quotas:
+                    return max(0, int(quotas[str(faculty_id)]))
+                if faculty_id in quotas:
+                    return max(0, int(quotas[faculty_id]))
+            except (TypeError, ValueError):
+                pass
+        return 6
+
+    @classmethod
+    def get_squad_quota_usage(cls, faculty, exam_session, quota_period, run_duties=None, exclude_duty_id=None, quota_scope_session_ids=None):
+        used = sum(
+            1 for duty in faculty.duties
+            if duty.id != exclude_duty_id
+            and duty.duty_type == 'Squad Duty'
+            and duty.status in ('ASSIGNED', 'COMPLETED')
+            and duty.exam_session
+            and not (quota_period == 'cie' and quota_scope_session_ids is not None and duty.exam_session_id not in quota_scope_session_ids)
+            and cls._same_quota_period(duty.exam_session, exam_session, quota_period)
+        )
+        for duty_data in run_duties or []:
+            if duty_data.get('faculty_id') != faculty.id or duty_data.get('duty_type') != 'Squad Duty':
+                continue
+            if quota_period == 'cie' and duty_data.get('cie_id') == exam_session.cie_id:
+                used += 1
+            elif quota_period == 'month':
+                duty_date = duty_data.get('exam_date')
+                if duty_date and duty_date.year == exam_session.exam_date.year and duty_date.month == exam_session.exam_date.month:
+                    used += 1
+            elif quota_period == 'semester' and duty_data.get('semester_id') == exam_session.semester_id:
+                used += 1
+            elif quota_period == 'academic_term':
+                sem_number = duty_data.get('sem_number')
+                year = normalize_academic_year(duty_data.get('academic_year'))
+                target_year = normalize_academic_year(exam_session.cie.academic_year if exam_session.cie else None)
+                if sem_number is not None and exam_session.semester and sem_number % 2 == exam_session.semester.sem_number % 2 and year == target_year:
+                    used += 1
+        return used
+
     @classmethod
     def evaluate_candidate(cls, faculty, exam_session, regular_semester_ids=None, current_slot_duties=None, buffer_minutes=60, exam_duty_buffer_minutes=30, duty_type='Invigilation', run_assigned_count=0, ignore_capacity=False, exclude_duty_id=None, quota_period=None, run_duties=None, all_semesters=None, coverage_missing=None, quota_scope_session_ids=None):
         """
@@ -236,20 +298,27 @@ class EligibilityEngine:
             checks_passed.append(f"{faculty.name} verified as designated Squad Duty officer.")
 
         # 3. Hard quota check across confirmed assignments in the configured period.
-        eff_capacity = (
-            faculty.max_duty_capacity
-            if faculty.max_duty_capacity is not None
-            else cls.DEFAULT_DUTY_QUOTA
-        )
         effective_period = quota_period or cls.get_quota_period()
-        total_workload = cls.get_quota_usage(
-            faculty,
-            exam_session,
-            quota_period=effective_period,
-            run_duties=run_duties,
-            exclude_duty_id=exclude_duty_id,
-            quota_scope_session_ids=quota_scope_session_ids
-        )
+        if duty_type == 'Squad Duty':
+            eff_capacity = cls.get_squad_duty_quota(faculty.id)
+            total_workload = cls.get_squad_quota_usage(
+                faculty, exam_session, effective_period, run_duties=run_duties,
+                exclude_duty_id=exclude_duty_id, quota_scope_session_ids=quota_scope_session_ids
+            )
+        else:
+            eff_capacity = (
+                faculty.max_duty_capacity
+                if faculty.max_duty_capacity is not None
+                else cls.DEFAULT_DUTY_QUOTA
+            )
+            total_workload = cls.get_quota_usage(
+                faculty,
+                exam_session,
+                quota_period=effective_period,
+                run_duties=run_duties,
+                exclude_duty_id=exclude_duty_id,
+                quota_scope_session_ids=quota_scope_session_ids
+            )
         if total_workload >= eff_capacity:
             disqualifications.append(
                 f"Duty capacity/quota full ({total_workload}/{eff_capacity}) for the {effective_period.replace('_', ' ')} period."

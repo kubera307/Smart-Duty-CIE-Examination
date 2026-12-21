@@ -901,7 +901,6 @@ const AllocationResults = () => {
                 <th className="py-3 px-3 text-center">Room</th>
                 <th className="py-3 px-3">Student Range</th>
                 <th className="py-3 px-3">Duty Type</th>
-                <th className="py-3 px-3">Assigned Squad</th>
                 <th className="py-3 px-3">Allocated Faculty</th>
                 <th className="py-3 px-3 text-center">Status</th>
                 <th className="py-3 px-3 text-center">Override</th>
@@ -911,13 +910,13 @@ const AllocationResults = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="12" className="py-16 text-center text-slate-400">
+                  <td colSpan="11" className="py-16 text-center text-slate-400">
                     Loading allocation results...
                   </td>
                 </tr>
               ) : duties.length === 0 ? (
                 <tr>
-                  <td colSpan="12" className="py-16 text-center text-slate-500">
+                  <td colSpan="11" className="py-16 text-center text-slate-500">
                     <p className="font-semibold text-slate-700">No duty allocations found for this selection.</p>
                     <p className="text-xs text-slate-400 mt-1">
                       Generate a new allocation from the Allocation Solver page to populate duty assignments.
@@ -963,34 +962,6 @@ const AllocationResults = () => {
                       <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">
                         {duty.duty_type || 'Invigilation'}
                       </span>
-                    </td>
-                    <td className="py-3 px-3">
-                      {(duty.squad_faculty || duty.squad_faculty_name) ? (
-                        <div className="flex items-center gap-1.5">
-                          <span className="p-1 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                            <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                          </span>
-                          <div>
-                            <div className="font-semibold text-slate-900 leading-tight flex items-center gap-1 text-[11px]">
-                              <span>{duty.squad_faculty?.name || duty.squad_faculty_name}</span>
-                              {(duty.squad_faculty?.name || duty.squad_faculty_name)?.includes('Swathi') && (
-                                <span className="px-1.5 py-0.5 bg-purple-100 text-purple-800 text-[9px] font-bold rounded">Squad</span>
-                              )}
-                              {(duty.squad_faculty?.name || duty.squad_faculty_name)?.includes('Ankitha') && (
-                                <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 text-[9px] font-bold rounded">Squad</span>
-                              )}
-                              {(duty.squad_faculty?.name || duty.squad_faculty_name)?.includes('Arjun') && (
-                                <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 text-[9px] font-bold rounded">Squad</span>
-                              )}
-                            </div>
-                            <div className="text-[10px] text-slate-400">
-                              {duty.squad_faculty?.designation || duty.squad_faculty_designation || 'Squad Duty Officer'}
-                            </div>
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 italic text-[11px]">Unassigned</span>
-                      )}
                     </td>
                     <td className="py-3 px-3 font-semibold text-slate-900">
                       {duty.faculty_name ? (

@@ -530,7 +530,7 @@ def setup_all_semesters_sessions(cie_id):
     squad_quotas = data.get('squad_quotas') or {}
     squad_fids = data.get('squad_faculty_ids')
 
-    if squad_fids:
+    if squad_fids is not None:
         import json
         sq_setting = SystemSettings.query.filter_by(key='squad_faculty_ids').first()
         if not sq_setting:
@@ -538,6 +538,16 @@ def setup_all_semesters_sessions(cie_id):
             db.session.add(sq_setting)
         else:
             sq_setting.value = json.dumps(squad_fids)
+        db.session.flush()
+
+    if isinstance(squad_quotas, dict):
+        import json
+        squad_quota_setting = SystemSettings.query.filter_by(key='squad_duty_quotas').first()
+        if not squad_quota_setting:
+            squad_quota_setting = SystemSettings(key='squad_duty_quotas', value=json.dumps(squad_quotas))
+            db.session.add(squad_quota_setting)
+        else:
+            squad_quota_setting.value = json.dumps(squad_quotas)
         db.session.flush()
 
     if faculty_quotas_text or faculty_quotas or squad_quotas:
@@ -548,12 +558,6 @@ def setup_all_semesters_sessions(cie_id):
             parsed_q = parse_duty_quota_string(faculty_quotas_text, all_fac_list)
         if isinstance(faculty_quotas, dict):
             for fid_str, q_val in faculty_quotas.items():
-                try:
-                    parsed_q[int(fid_str)] = int(q_val)
-                except Exception:
-                    pass
-        if isinstance(squad_quotas, dict):
-            for fid_str, q_val in squad_quotas.items():
                 try:
                     parsed_q[int(fid_str)] = int(q_val)
                 except Exception:
@@ -712,8 +716,8 @@ def setup_all_semesters_sessions(cie_id):
         s6_m_st, s6_m_et = get_timing(6, 'morning', def_s6_m_st, def_s6_m_et)
         s6_a_st, s6_a_et = get_timing(6, 'afternoon', def_s6_a_st, def_s6_a_et)
 
-        s3_m_st, s3_m_et = get_timing(3, 'morning', morning_start, morning_end)
-        s3_a_st, s3_a_et = get_timing(3, 'afternoon', afternoon_start, afternoon_end)
+        s3_m_st, s3_m_et = get_timing(3, 'morning', '10:15', '11:45')
+        s3_a_st, s3_a_et = get_timing(3, 'afternoon', '13:45', '15:15')
 
         # Day 1 - Morning
         s3_d1m = sub3.get('25MAAI301') or sub3.get('24MAAI301')
@@ -753,9 +757,9 @@ def setup_all_semesters_sessions(cie_id):
         if 4 in sem_map and '24AI405A' in sub4:  master_plan.append((4, sub4['24AI405A'], day3, s4_m_st, s4_m_et))
         if 5 in sem_map and '24AI505A' in sub5:  master_plan.append((5, sub5['24AI505A'], day3, s5_m_st, s5_m_et))
         if 6 in sem_map and '23AI605A' in sub6:  master_plan.append((6, sub6['23AI605A'], day3, s6_m_st, s6_m_et))
-        if 7 in sem_map and '23OEAI75x' in sub7: master_plan.append((7, sub7['23OEAI75x'], day3, s7_m_st, s7_m_et))
+        if 7 in sem_map and '23OEAI75x' in sub7: master_plan.append((7, sub7['23OEAI75x'], day3, s7_a_st, s7_a_et))
 
-        # Day 3 - Afternoon (6th and 7th sem have finished their 5 subjects, so 4th, 5th, or 3rd sem write!)
+        # Day 3 - Afternoon (7th-semester Open Elective is scheduled in this slot)
         s3_d3a = sub3.get('25AIL306') or sub3.get('25AI308A') or sub3.get('24AI306I')
         if 3 in sem_map and s3_d3a: master_plan.append((3, s3_d3a, day3, s3_a_st, s3_a_et))
         if 4 in sem_map and '24AI408' in sub4:   master_plan.append((4, sub4['24AI408'], day3, s4_a_st, s4_a_et))

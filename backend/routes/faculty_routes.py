@@ -500,10 +500,23 @@ def get_duty_quotas():
 
     default_raw = ", ".join(text_parts)
 
+    squad_quota_setting = SystemSettings.query.filter_by(key='squad_duty_quotas').first()
+    squad_faculty_setting = SystemSettings.query.filter_by(key='squad_faculty_ids').first()
+    try:
+        squad_quotas = json.loads(squad_quota_setting.value) if squad_quota_setting and squad_quota_setting.value else {}
+    except (TypeError, ValueError):
+        squad_quotas = {}
+    try:
+        squad_faculty_ids = json.loads(squad_faculty_setting.value) if squad_faculty_setting and squad_faculty_setting.value else []
+    except (TypeError, ValueError):
+        squad_faculty_ids = []
+
     return jsonify({
         'quotas': quotas_list,
         'raw_text': saved_raw_text or default_raw,
         'total_quota': total_quota,
+        'squad_quotas': squad_quotas,
+        'squad_faculty_ids': squad_faculty_ids,
         'quota_period': quota_period,
         'quota_periods': list(EligibilityEngine.QUOTA_PERIODS)
     })

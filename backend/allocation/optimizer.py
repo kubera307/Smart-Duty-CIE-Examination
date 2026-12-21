@@ -78,11 +78,6 @@ class AllocationOptimizer:
         for fac in all_faculty:
             valid_existing = [d for d in fac.duties if d.status != 'CANCELLED']
             cumulative_duties[fac.id] = len(valid_existing)
-            is_squad_officer = (
-                getattr(fac, 'only_squad_duty', False)
-                or fac.id == 1
-                or 'Arjun' in (fac.name or '')
-            )
             cie_duties[fac.id] = sum(
                 1 for d in valid_existing
                 if d.status in ('ASSIGNED', 'COMPLETED')
@@ -93,7 +88,7 @@ class AllocationOptimizer:
                     if quota_scope_session_ids is not None
                     else d.exam_session_id not in target_sess_ids
                 )
-                and not (d.duty_type == 'Squad Duty' and is_squad_officer)
+                and d.duty_type != 'Squad Duty'
             )
 
         # Load designated squad faculty IDs from settings if available
@@ -207,7 +202,7 @@ class AllocationOptimizer:
                         })
 
                 # Squad duty requirements: consolidated to 1 roving supervisor per exam slot ONLY if include_squad is enabled
-                if include_squad and (session.required_squad or 0) > 0 and slot_squad_count == 0:
+                if include_squad and slot_squad_count == 0:
                     duty_requirements.append({
                         'duty_type': 'Squad Duty',
                         'exam_room': None,
@@ -437,6 +432,7 @@ class AllocationOptimizer:
                         slot_assigned_faculty_ids.add(chosen_fac.id)
                         assigned_duties_by_faculty[chosen_fac.id].append({
                             'faculty_id': chosen_fac.id,
+                            'duty_type': duty_type,
                             'exam_date': slot_date,
                             'start_time': slot_start,
                             'end_time': slot_end,
@@ -447,8 +443,7 @@ class AllocationOptimizer:
                             'academic_year': session.cie.academic_year if session.cie else None
                         })
                         cumulative_duties[chosen_fac.id] += 1
-                        is_squad_officer = getattr(chosen_fac, 'only_squad_duty', False) or chosen_fac.id == 1 or 'Arjun' in (chosen_fac.name or '')
-                        if not (duty_type == 'Squad Duty' and is_squad_officer):
+                        if duty_type != 'Squad Duty':
                             cie_duties[chosen_fac.id] += 1
 
                         total_allocated += 1

@@ -97,7 +97,7 @@ const ExamSchedule = () => {
   const [editSemesterId, setEditSemesterId] = useState('');
   const [editSubjectId, setEditSubjectId] = useState('');
   const [editSubjectsList, setEditSubjectsList] = useState([]);
-  const [editDate, setEditDate] = useState('2026-09-10');
+  const [editDate, setEditDate] = useState(getTodayDate());
   const [editStartTime, setEditStartTime] = useState('09:00');
   const [editEndTime, setEditEndTime] = useState('10:00');
   const [editTotalStudents, setEditTotalStudents] = useState(60);
@@ -119,7 +119,7 @@ const ExamSchedule = () => {
   const [formSemesterId, setFormSemesterId] = useState('');
   const [formSubjectId, setFormSubjectId] = useState('');
   const [subjectsList, setSubjectsList] = useState([]);
-  const [formDate, setFormDate] = useState('2026-09-10');
+  const [formDate, setFormDate] = useState(getTodayDate());
   const [formStartTime, setFormStartTime] = useState('09:00');
   const [formEndTime, setFormEndTime] = useState('10:00');
   const [formTotalStudents, setFormTotalStudents] = useState(60);
@@ -130,14 +130,14 @@ const ExamSchedule = () => {
 
   // 4. WHOLE CIE SCHEDULE MODAL STATE (Multi-semester bulk creation)
   const [isWholeScheduleModalOpen, setIsWholeScheduleModalOpen] = useState(false);
-  const [wholeStartDate, setWholeStartDate] = useState('2026-09-10');
+  const [wholeStartDate, setWholeStartDate] = useState(getTodayDate());
   const [wholeSelectedSemesters, setWholeSelectedSemesters] = useState([5, 7]); // Default to 5th & 7th
   const [wholeMorningStart, setWholeMorningStart] = useState('09:30');
   const [wholeMorningEnd, setWholeMorningEnd] = useState('10:30');
   const [wholeAfternoonStart, setWholeAfternoonStart] = useState('14:30');
   const [wholeAfternoonEnd, setWholeAfternoonEnd] = useState('15:30');
   const [semesterTimings, setSemesterTimings] = useState({
-    3: { morning_start: '09:30', morning_end: '11:30', afternoon_start: '14:30', afternoon_end: '16:30' },
+    3: { morning_start: '10:15', morning_end: '11:45', afternoon_start: '13:45', afternoon_end: '15:15' },
     4: { morning_start: '09:00', morning_end: '10:00', afternoon_start: '14:00', afternoon_end: '15:00' },
     5: { morning_start: '09:30', morning_end: '10:30', afternoon_start: '14:30', afternoon_end: '15:30' },
     6: { morning_start: '11:30', morning_end: '12:30', afternoon_start: '15:30', afternoon_end: '16:30' },
@@ -149,10 +149,10 @@ const ExamSchedule = () => {
       ...prev,
       [semNum]: {
         ...(prev[semNum] || {
-          morning_start: semNum === 7 ? '12:00' : semNum === 6 ? '11:30' : semNum === 5 || semNum === 3 ? '09:30' : '09:00',
-          morning_end: semNum === 7 ? '13:00' : semNum === 6 ? '12:30' : semNum === 5 ? '10:30' : semNum === 3 ? '11:30' : '10:00',
-          afternoon_start: semNum === 7 ? '16:00' : semNum === 6 ? '15:30' : semNum === 5 || semNum === 3 ? '14:30' : '14:00',
-          afternoon_end: semNum === 7 ? '17:00' : semNum === 6 ? '16:30' : semNum === 5 ? '15:30' : semNum === 3 ? '16:30' : '15:00',
+          morning_start: semNum === 7 ? '12:00' : semNum === 6 ? '11:30' : semNum === 3 ? '10:15' : semNum === 5 ? '09:30' : '09:00',
+          morning_end: semNum === 7 ? '13:00' : semNum === 6 ? '12:30' : semNum === 5 ? '10:30' : semNum === 3 ? '11:45' : '10:00',
+          afternoon_start: semNum === 7 ? '16:00' : semNum === 6 ? '15:30' : semNum === 3 ? '13:45' : semNum === 5 ? '14:30' : '14:00',
+          afternoon_end: semNum === 7 ? '17:00' : semNum === 6 ? '16:30' : semNum === 5 ? '15:30' : semNum === 3 ? '15:15' : '15:00',
         }),
         [field]: val
       }
@@ -162,13 +162,13 @@ const ExamSchedule = () => {
   const [isSubmittingWholeSchedule, setIsSubmittingWholeSchedule] = useState(false);
 
   // Squad Duty Quotas state
-  const [squadQuotaMap, setSquadQuotaMap] = useState({ 1: 6 });
-  const [squadFacultyIds, setSquadFacultyIds] = useState([1]);
+  const [squadQuotaMap, setSquadQuotaMap] = useState({});
+  const [squadFacultyIds, setSquadFacultyIds] = useState([]);
+  const includeSquadDuties = squadFacultyIds.some((facId) => Number.parseInt(squadQuotaMap[facId], 10) > 0);
 
   const handleSquadQuotaInputChange = (facId, val) => {
     const num = Math.max(0, parseInt(val, 10) || 0);
     setSquadQuotaMap((prev) => ({ ...prev, [facId]: num }));
-    setQuotaMap((prev) => ({ ...prev, [facId]: num }));
   };
 
   const handleAddSquadFaculty = (facId) => {
@@ -385,16 +385,16 @@ const ExamSchedule = () => {
         setFacultyQuotaList(res.data.quotas || []);
         if (res.data.raw_text) setQuotaRawText(res.data.raw_text);
         const map = {};
-        const sqMap = {};
         (res.data.quotas || []).forEach((q) => {
-          map[q.faculty_id] = q.quota;
-          if (q.is_squad_only || q.faculty_id === 1) {
-            sqMap[q.faculty_id] = q.quota <= 12 ? q.quota : 6;
-          }
+          map[q.faculty_id] = Number.parseInt(q.quota, 10) || 0;
+
         });
         setQuotaMap(map);
-        if (Object.keys(sqMap).length > 0) {
-          setSquadQuotaMap((prev) => ({ ...prev, ...sqMap }));
+        if (res.data.squad_quotas && typeof res.data.squad_quotas === 'object') {
+          setSquadQuotaMap(res.data.squad_quotas);
+        }
+        if (Array.isArray(res.data.squad_faculty_ids)) {
+          setSquadFacultyIds(res.data.squad_faculty_ids.map(Number));
         }
       }
     } catch (e) {
@@ -542,7 +542,7 @@ const ExamSchedule = () => {
       if (selectedSemFilter && selectedSemFilter !== 'odd' && selectedSemFilter !== 'even') {
         targetSemIds = [parseInt(selectedSemFilter)];
       }
-      const res = await allocationApi.generate(targetCieId, null, targetSemIds);
+      const res = await allocationApi.generate(targetCieId, null, targetSemIds, { include_squad: includeSquadDuties });
       const allocated = res.data?.stats?.total_allocated || 0;
       const totalReq = res.data?.stats?.total_required || allocated;
       const pending = res.data?.stats?.total_pending || 0;
@@ -564,11 +564,13 @@ const ExamSchedule = () => {
 
   const handleOpenSem5and7Schedule = () => {
     setWholeSelectedSemesters([5, 7]);
+    setWholeStartDate(getTodayDate());
     setIsWholeScheduleModalOpen(true);
   };
 
   const handleOpenSingleSemSchedule = (semNum) => {
     setWholeSelectedSemesters([semNum]);
+    setWholeStartDate(getTodayDate());
     setIsWholeScheduleModalOpen(true);
   };
 
@@ -589,11 +591,8 @@ const ExamSchedule = () => {
     setIsSubmittingWholeSchedule(true);
     try {
       const cieId = selectedCieId || (cies.length > 0 ? cies[0].id : 1);
-      // Merge squad quotas into quotaMap so they are persisted and respected
+      // Room and squad quotas are stored independently.
       const mergedQuotas = { ...quotaMap };
-      Object.entries(squadQuotaMap).forEach(([fid, q]) => {
-        mergedQuotas[fid] = q;
-      });
 
       // Persist duty quotas so creation and auto-allocation strictly respect admin-configured quotas
       try {
@@ -639,7 +638,7 @@ const ExamSchedule = () => {
             ...(includeOneCreditSubject ? oneCreditEntries.map(e => parseInt(e.semester_id)).filter(Boolean) : [])
           ].filter(Boolean);
 
-          const allocRes = await allocationApi.generate(cieId, null, targetSemDbIds);
+          const allocRes = await allocationApi.generate(cieId, null, targetSemDbIds, { include_squad: includeSquadDuties });
           const allocatedCount = allocRes.data?.stats?.total_allocated || 0;
           const conflictsCount = allocRes.data?.stats?.total_conflicts || 0;
           extraMsg = ` & Allocated ${allocatedCount} duties (${conflictsCount} conflicts)`;
@@ -1056,7 +1055,7 @@ const ExamSchedule = () => {
       // If user requested to assign all remaining duties for everyone simultaneously
       if (reassignAlsoAssignAll && selectedCieId && allDutyRows.some(r => r.id !== reassignRow.id && (!r.allocated_faculty || r.status === 'PENDING'))) {
         try {
-          await allocationApi.generate(selectedCieId);
+          await allocationApi.generate(selectedCieId, null, null, { include_squad: includeSquadDuties });
           showToast(`Room ${reassignRow.room_number} assigned to ${facName}, and all remaining duties automatically allocated for everyone!`);
         } catch (genErr) {
           console.warn('Auto-allocate remaining after assign warning:', genErr);
@@ -1106,7 +1105,7 @@ const ExamSchedule = () => {
     setEditSessionId(sess.id);
     setEditSemesterId(sess.semester_id?.toString() || '');
     setEditSubjectId(sess.subject_id?.toString() || '');
-    setEditDate(sess.exam_date || '2026-09-10');
+    setEditDate(sess.exam_date || getTodayDate());
     setEditStartTime(sess.start_time || '09:00');
     setEditEndTime(sess.end_time || '10:00');
     setEditTotalStudents(sess.total_students || 60);
@@ -1317,7 +1316,7 @@ const ExamSchedule = () => {
       const stateMap = {};
       sessList.forEach((s) => {
         stateMap[s.id] = {
-          exam_date: s.exam_date || '2026-09-10',
+          exam_date: s.exam_date || getTodayDate(),
           start_time: s.start_time || '09:00',
           end_time: s.end_time || '10:00',
           semester_id: s.semester_id,
@@ -1621,10 +1620,10 @@ const ExamSchedule = () => {
       .reduce((sum, f) => {
         const q = squadQuotaMap[f.id] !== undefined
           ? squadQuotaMap[f.id]
-          : (quotaMap[f.id] !== undefined && quotaMap[f.id] <= 12 ? quotaMap[f.id] : 6);
+          : 0;
         return sum + (parseInt(q) || 0);
       }, 0);
-  }, [safeFacultyList, squadFacultyIds, squadQuotaMap, quotaMap]);
+  }, [safeFacultyList, squadFacultyIds, squadQuotaMap]);
 
   // Flatten sessions into room-wise duty slots (ONE SUBJECT -> MULTIPLE ROOMS -> ONE DUTY PER ROOM)
   const allDutyRows = useMemo(() => {
@@ -1786,6 +1785,7 @@ const ExamSchedule = () => {
               } else {
                 setWholeSelectedSemesters([3, 5, 7]);
               }
+              setWholeStartDate(getTodayDate());
               setIsWholeScheduleModalOpen(true);
             }}
             className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all cursor-pointer"
@@ -2031,6 +2031,7 @@ const ExamSchedule = () => {
               } else {
                 setWholeSelectedSemesters([3, 5, 7]);
               }
+              setWholeStartDate(getTodayDate());
               setIsWholeScheduleModalOpen(true);
             }}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm"
@@ -2050,7 +2051,6 @@ const ExamSchedule = () => {
                   <th className="py-3.5 px-3">Student Roll Range</th>
                   <th className="py-3.5 px-4">Assigned Invigilator</th>
                   <th className="py-3.5 px-3">Duty Type</th>
-                  <th className="py-3.5 px-4">Assigned Squad</th>
                   <th className="py-3.5 px-3 text-center">Status</th>
                   <th className="py-3.5 px-4 text-right">Action</th>
                 </tr>
@@ -2125,25 +2125,6 @@ const ExamSchedule = () => {
                       {/* Duty Type */}
                       <td className="py-3 px-3 text-slate-600 font-medium">
                         {row.duty_type}
-                      </td>
-
-                      {/* Assigned Squad */}
-                      <td className="py-3 px-4">
-                        {row.squad_faculty ? (
-                          <div className="flex items-center gap-1.5">
-                            <span className="p-1 rounded bg-amber-50 text-amber-700 border border-amber-200 shrink-0">
-                              <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                            </span>
-                            <div>
-                              <div className="font-semibold text-slate-900 leading-tight">
-                                <span>{row.squad_faculty.name}</span>
-                              </div>
-                              <div className="text-[10px] text-slate-500">{row.squad_faculty.designation || 'Squad Duty Officer'}</div>
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400 italic text-[11px]">Unassigned</span>
-                        )}
                       </td>
 
                       {/* Status */}
@@ -3159,7 +3140,7 @@ const ExamSchedule = () => {
                         : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    {item.name} {isChecked ? '✓' : ''}
+                    {item.name}
                   </button>
                 );
               })}
@@ -3186,7 +3167,7 @@ const ExamSchedule = () => {
                         <th className="p-2.5 min-w-[200px]">
                           <div className="font-bold text-slate-900">3rd Sem</div>
                           <div className="text-[10px] font-medium text-slate-500 mt-0.5">
-                            Morning: {semesterTimings[3]?.morning_start || '09:00'} | Afternoon: {semesterTimings[3]?.afternoon_start || '14:00'}
+                            Morning: {semesterTimings[3]?.morning_start || '10:15'} | Afternoon: {semesterTimings[3]?.afternoon_start || '13:45'}
                           </div>
                         </th>
                       )}
@@ -3263,15 +3244,15 @@ const ExamSchedule = () => {
                       {wholeSelectedSemesters.includes(4) && <td className="p-2.5 text-slate-900 font-medium">24AI405A (Optimization)</td>}
                       {wholeSelectedSemesters.includes(5) && <td className="p-2.5 text-slate-900 font-medium">24AI505A (Comp Graphics)</td>}
                       {wholeSelectedSemesters.includes(6) && <td className="p-2.5 text-slate-900 font-medium">23AI605A (Generative AI)</td>}
-                      {wholeSelectedSemesters.includes(7) && <td className="p-2.5 text-slate-900 font-medium">23OEAI75x (Open Elec)</td>}
+                      {wholeSelectedSemesters.includes(7) && <td className="p-2.5 text-slate-400 italic">Completed</td>}
                     </tr>
                     <tr className="hover:bg-slate-50/50">
                       <td className="p-2.5 font-bold text-slate-700 bg-slate-50/70">Day 3 (Aft)</td>
                       {wholeSelectedSemesters.includes(3) && <td className="p-2.5 text-slate-900 font-medium">25AI308A (Go Lang)</td>}
                       {wholeSelectedSemesters.includes(4) && <td className="p-2.5 text-slate-900 font-medium">24AI408 (Python for DS)</td>}
                       {wholeSelectedSemesters.includes(5) && <td className="p-2.5 text-slate-900 font-medium">24AI508 (Research Meth)</td>}
-                      {wholeSelectedSemesters.includes(6) && <td className="p-2.5 text-slate-400 italic">— Completed —</td>}
-                      {wholeSelectedSemesters.includes(7) && <td className="p-2.5 text-slate-400 italic">— Completed —</td>}
+                      {wholeSelectedSemesters.includes(6) && <td className="p-2.5 text-slate-400 italic">Completed</td>}
+                      {wholeSelectedSemesters.includes(7) && <td className="p-2.5 text-slate-900 font-medium">23OEAI75x (Open Elec)</td>}
                     </tr>
                   </tbody>
                 </table>
@@ -3309,10 +3290,10 @@ const ExamSchedule = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {wholeSelectedSemesters.sort((a, b) => a - b).map((sNum) => {
                 const timings = semesterTimings[sNum] || {
-                  morning_start: sNum === 7 ? '12:00' : sNum === 6 ? '11:30' : sNum === 5 || sNum === 3 ? '09:30' : '09:00',
-                  morning_end: sNum === 7 ? '13:00' : sNum === 6 ? '12:30' : sNum === 5 ? '10:30' : sNum === 3 ? '11:30' : '10:00',
-                  afternoon_start: sNum === 7 ? '16:00' : sNum === 6 ? '15:30' : sNum === 5 || sNum === 3 ? '14:30' : '14:00',
-                  afternoon_end: sNum === 7 ? '17:00' : sNum === 6 ? '16:30' : sNum === 5 ? '15:30' : sNum === 3 ? '16:30' : '15:00',
+                  morning_start: sNum === 7 ? '12:00' : sNum === 6 ? '11:30' : sNum === 3 ? '10:15' : sNum === 5 ? '09:30' : '09:00',
+                  morning_end: sNum === 7 ? '13:00' : sNum === 6 ? '12:30' : sNum === 5 ? '10:30' : sNum === 3 ? '11:45' : '10:00',
+                  afternoon_start: sNum === 7 ? '16:00' : sNum === 6 ? '15:30' : sNum === 3 ? '13:45' : sNum === 5 ? '14:30' : '14:00',
+                  afternoon_end: sNum === 7 ? '17:00' : sNum === 6 ? '16:30' : sNum === 5 ? '15:30' : sNum === 3 ? '15:15' : '15:00',
                 };
 
                 return (
@@ -3338,7 +3319,7 @@ const ExamSchedule = () => {
                             Morning Slot
                           </span>
                           <span className="text-[10px] font-medium text-slate-400">
-                            {timings.morning_start && timings.morning_end ? `${timings.morning_start} – ${timings.morning_end}` : ''}
+                            {timings.morning_start} to {timings.morning_end}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2.5">
@@ -3375,7 +3356,7 @@ const ExamSchedule = () => {
                             Afternoon Slot
                           </span>
                           <span className="text-[10px] font-medium text-slate-400">
-                            {timings.afternoon_start && timings.afternoon_end ? `${timings.afternoon_start} – ${timings.afternoon_end}` : ''}
+                            {timings.afternoon_start} to {timings.afternoon_end}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2.5">
@@ -3424,7 +3405,8 @@ const ExamSchedule = () => {
             {/* Faculty Quota Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
               {safeFacultyList.filter(f => !f.only_squad_duty && f.id !== 1 && !f.name?.includes('Arjun') && f.eligible_for_duty).map((f) => {
-                const curVal = quotaMap[f.id] !== undefined ? quotaMap[f.id] : (f.max_duty_capacity !== undefined ? f.max_duty_capacity : 5);
+                const rawQuota = quotaMap[f.id] !== undefined ? quotaMap[f.id] : (f.max_duty_capacity !== undefined ? f.max_duty_capacity : 5);
+                const curVal = Number.parseInt(rawQuota, 10) || 0;
 
                 return (
                   <div key={f.id} className="p-2.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3 shadow-2xs hover:border-slate-300 transition-all">
@@ -3487,6 +3469,9 @@ const ExamSchedule = () => {
                 </span>
               </div>
             </div>
+            <p className="text-[10px] text-slate-500">
+              Squad duties are included only after you add a faculty member and set a positive squad quota.
+            </p>
 
             {/* Squad Quota Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-64 overflow-y-auto pr-1">
@@ -3494,7 +3479,7 @@ const ExamSchedule = () => {
                 const isHod = f.only_squad_duty || f.id === 1 || f.name?.includes('Arjun');
                 const curVal = squadQuotaMap[f.id] !== undefined
                   ? squadQuotaMap[f.id]
-                  : (quotaMap[f.id] !== undefined && quotaMap[f.id] <= 12 ? quotaMap[f.id] : 6);
+                  : 0;
 
                 return (
                   <div key={f.id} className="p-2.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3 shadow-2xs hover:border-slate-300 transition-all">
@@ -3825,7 +3810,7 @@ const ExamSchedule = () => {
                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date</label>
                           <input
                             type="date"
-                            value={state.exam_date || sess.exam_date || '2026-09-10'}
+                            value={state.exam_date || sess.exam_date || getTodayDate()}
                             onChange={(e) => handleOverallSessionDateChange(sess.id, e.target.value)}
                             className="w-full bg-slate-50 border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-indigo-500 font-mono"
                           />
@@ -4026,7 +4011,8 @@ const ExamSchedule = () => {
               {safeFacultyList.map((f) => {
                 const isSquad = f.only_squad_duty || f.id === 1 || f.name?.includes('Arjun');
                 const isSenior = f.designation?.includes('Associate') || f.designation?.includes('Professor') || f.name?.includes('Swathi');
-                const curVal = quotaMap[f.id] !== undefined ? quotaMap[f.id] : (f.max_duty_capacity !== undefined ? f.max_duty_capacity : 5);
+                const rawQuota = quotaMap[f.id] !== undefined ? quotaMap[f.id] : (f.max_duty_capacity !== undefined ? f.max_duty_capacity : 5);
+                const curVal = Number.parseInt(rawQuota, 10) || 0;
                 const assignedCount = allDutyRows.filter(r => r.allocated_faculty?.id === f.id || r.allocated_faculty?.name === f.name).length;
 
                 return (

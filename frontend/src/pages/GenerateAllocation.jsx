@@ -71,7 +71,7 @@ const GenerateAllocation = () => {
         if (res.data.raw_text) setQuotaRawText(res.data.raw_text);
         const map = {};
         (res.data.quotas || []).forEach((q) => {
-          map[q.faculty_id] = q.quota;
+          map[q.faculty_id] = Number.parseInt(q.quota, 10) || 0;
         });
         setQuotaMap(map);
       }
@@ -425,7 +425,7 @@ const GenerateAllocation = () => {
                   <span className="text-[9px] px-1.5 py-0.5 bg-indigo-100 text-indigo-800 rounded font-semibold">Roving Supervisory</span>
                 </div>
                 <div className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                  Only allocate flying squad duties if selected here. Otherwise excluded.
+                  Requires this option and a squad faculty with a positive quota in Exam Schedule.
                 </div>
               </div>
             </label>
@@ -558,7 +558,8 @@ const GenerateAllocation = () => {
               {facultyQuotaList.filter(f => !f.is_squad_only && !f.only_squad_duty && (f.faculty_id || f.id) !== 1 && !f.name?.includes('Arjun') && f.eligible_for_duty).map((f) => {
                 const facId = f.faculty_id || f.id;
                 const isSenior = f.is_senior || f.designation?.includes('Associate') || f.designation?.includes('Professor') || f.name?.includes('Swathi');
-                const curVal = quotaMap[facId] !== undefined ? quotaMap[facId] : (f.quota !== undefined ? f.quota : 5);
+                const rawQuota = quotaMap[facId] !== undefined ? quotaMap[facId] : (f.quota !== undefined ? f.quota : 5);
+                const curVal = Number.parseInt(rawQuota, 10) || 0;
 
                 return (
                   <div key={facId} className={`p-2 rounded-lg border bg-white flex items-center justify-between gap-2 shadow-2xs ${isSenior ? 'border-purple-300 ring-1 ring-purple-100' : 'border-slate-200'}`}>

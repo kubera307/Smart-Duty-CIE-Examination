@@ -479,7 +479,7 @@ def seed_database(force_reseed=False):
         (sem7, "23AI704D",  1, "15:30", "16:30", ["ANS", "SMV"], ["ABC", "HYS"]),
         # Day 3
         (sem5, "24AI505A",  2, "09:00", "10:00", ["MB",  "MHC"], ["ABC", "HYS"]),
-        (sem7, "23OEAI75x", 2, "11:30", "12:30", ["SDN", "MHC"], ["ABC", "HYS"]),
+        (sem7, "23OEAI75x", 2, "16:00", "17:00", ["SDN", "MHC"], ["ABC", "HYS"]),
         (sem5, "24AI508",   2, "14:00", "15:00", ["SMV", "MB"],  ["ABC", "HYS"]),
     ]
 
@@ -562,7 +562,7 @@ def seed_database(force_reseed=False):
             ),
             hard_constraints_checked=json.dumps([
                 "No active timetable clash during exam slot",
-                "Mandatory ±60 min lecture buffer complied",
+                "Mandatory +/- 60 min lecture buffer complied",
                 "Faculty capacity ceiling maintained",
                 "No overlapping concurrent duty on same date/time"
             ]),
